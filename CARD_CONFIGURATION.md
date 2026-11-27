@@ -42,7 +42,7 @@ layout rather than a squeezed wide one. On tablets later cards move up to fill g
 
 Not every card works at every size. In edit mode each card only offers the sizes its type supports; most cards
 support one to three wide, `container` also one to three rows tall, `spacer` also supports half and quarter, `hacontrol` is always a quarter tile, and `thermostat` and
-`mediaplayer` support quarter, half and one wide, `vacuum` half and one to three wide, and `printer` half and one wide. A size set in
+`mediaplayer` support quarter, half and one wide, and `vacuum` half and one to three wide. A size set in
 `config.yaml` is always used, even if edit mode would not offer it.
 
 ## Editing the Dashboard
@@ -104,8 +104,8 @@ While editing, hidden cards stay visible but dimmed, labelled "Hidden on phone" 
 still be moved and edited.
 
 ### Editing icons
-Cards with a header (Weather, Media, Graph, Vacuum, Printer, Proxmox, Server Stats, Transmission, Pull Requests and
-Multiroom Thermostat) have an edit button on their header icon in edit mode. It opens the icon editor: the real card's
+Cards with a header (Weather, Media, Graph, Vacuum, Proxmox, Server Stats, Transmission,
+Pull Requests and Multiroom Thermostat) have an edit button on their header icon in edit mode. It opens the icon editor: the real card's
 header with the settings of its icon top left: which icon, its color and its background. The icons in a card's top
 right corner belong to the card and aren't configurable.
 
@@ -241,9 +241,27 @@ editable: true
 Without it, the pencil button is hidden and the server refuses every change from the browser (layout, theme,
 background pictures).
 
-With Docker, mount a `layout.yaml` so edits survive a container rebuild (see `docker-compose.yml`), and a
-`backgrounds` folder for uploaded background pictures. The paths can also be changed with the `LAYOUT_FILE` and
-`BACKGROUNDS_DIR` environment variables.
+Editing also needs an **edit password**, set with the `EDIT_PASSWORD` environment variable (at least 8
+characters, for example in `.env` with Docker). Without one, editing stays off even with `editable: true`, and the
+log says why. Edit mode asks for the password before the first change; the password itself is never logged.
+
+A browser stays unlocked until the password changes or it is locked again in **Settings → Lock Editing**, which is
+worth doing on wall tablets and other devices others use. After 10 wrong passwords, a device has to wait 15
+minutes. Behind a reverse proxy every device has the proxy's address, so they all wait together.
+
+With Docker, mount the `data` folder so edits and uploaded background pictures survive a container rebuild (see
+`docker-compose.yml`, which sets `LAYOUT_FILE` to `/app/data/layout.yaml`). The container runs as uid 1000, so the
+folder must be writable by it. The paths can also be changed with the `LAYOUT_FILE` and `BACKGROUNDS_DIR`
+environment variables.
+
+To also install plugins from GitHub in the settings window, set `plugins.install` (see [Plugins](PLUGINS)). Plugin
+code runs with access to every credential, so this needs its own setting:
+
+```yaml
+editable: true
+plugins:
+  install: true
+```
 
 ---
 
@@ -394,7 +412,7 @@ statistics need a `state_class`, and without them the card works out the values 
 
 ---
 
-## HA Control (`hacontrol`)
+## Entity (`hacontrol`)
 Control a Home Assistant entity (a light, switch, etc.) from a quarter tile, like a tile in Apple Home. The tile is
 the card, without a card around it: white while the entity is on, with the material of the other cards while it is off.
 
@@ -762,35 +780,6 @@ Tapping a robot opens its details, whose controls act on that robot only. One to
         - { area: kitchen, name: Kitchen }
         - { area: office, name: Office }
     - vacuum.s5_max
-```
-
----
-
-## 3D Printer (`printer`)
-A printer from the [Bambu Lab integration](https://github.com/greghesp/ha-bambulab): progress, time left, nozzle, bed and
-chamber temperatures and the loaded spools by colour, with the one in use ringed. Half height or one wide.
-
-The progress bar stays in place while nothing is printing, empty and grey.
-
-### Configuration
-| Option | Type | Description |
-|--------|------|-------------|
-| `printer` | string | Required. The start of the printer's entity ids: `p2s` for `sensor.p2s_print_status`. |
-| `name` | string | Name to show. Defaults to the printer's name in Home Assistant. |
-| `ams` | string | The start of the AMS's entity ids. Defaults to `ams`, for `sensor.ams_tray_1`. |
-| `trays` | array | Spool entities to show instead, for example with several AMS units. |
-
-Without `trays`, the card shows the AMS's four trays, and the external spool while something is loaded on it.
-
-**Buttons**: pause or resume (`button.<printer>_pause`, `_resume`) and stop (`_stop`) show during a print, and stopping asks
-for a second tap. The chamber light (`light.<printer>_chamber_light`) always shows. A button whose entity is missing or
-unavailable in Home Assistant stays hidden.
-
-### Example
-```yaml
-- id: printer
-  type: printer
-  printer: p2s
 ```
 
 ---
